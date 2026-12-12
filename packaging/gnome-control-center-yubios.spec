@@ -3,7 +3,7 @@
 
 Name:           gnome-control-center
 Version:        51.2.1
-Release:        2.yubios%{?dist}
+Release:        3.yubios%{?dist}
 Summary:        yubiOS GNOME Settings with System Trust verification panel
 License:        GPL-2.0-or-later AND CC0-1.0
 URL:            https://github.com/yubi-OS/gnome-control-center
@@ -136,5 +136,15 @@ mkdir -p %{buildroot}%{_datadir}/sounds/gnome/default/alerts
 %dir %{_datadir}/sounds/gnome/default/alerts
 
 %changelog
+* Sat Dec 12 2026 yubi-OS <noreply@github.com> - 51.2.1-3.yubios
+- System Trust: only accept helper output on exit status 0 with all three
+  _STATUS keys present (g_spawn_sync + g_spawn_check_wait_status)
+- System Trust: re-probe on "map" so re-enrollment shows without restarting Settings
+- System Trust: clear stale verified/warning/error badge classes before re-applying
+- System Trust fallback: parse /proc/mounts per line for composefs root
+  (source/fstype/verity opts), matching system-trust-status.sh
+- System Trust fallback: owner key parity with system-trust-status.sh
+  (secureboot/db.crt, yubiOS-db.cer, sb/db.crt; u2f_keys or .pam-u2f-enrolled)
+
 * Thu Nov 19 2026 yubi-OS Contributors <security@yubios.org> - 51.2.1-2.yubios
 - Add yubiOS System Trust panel (Firmware, Boot image, Owner key) and sidebar branding
