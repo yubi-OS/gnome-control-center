@@ -173,9 +173,10 @@ file_has_content (const gchar *path)
     return st.st_size > 0;
 }
 
-/* /etc/yubico/u2f_keys: "<user>:<cred>[:<cred>...]" (non-comment) */
+/* /etc/yubico/u2f_keys: any non-comment "<user>:<cred>[:<cred>...]" line.
+ * Machine-wide like system-trust-status.sh, so root and user sessions agree. */
 static gboolean
-u2f_keys_has_user (const gchar *path, const gchar *user)
+u2f_keys_has_entry (const gchar *path)
 {
     g_autofree gchar *contents = NULL;
     g_auto(GStrv) lines = NULL;
@@ -194,19 +195,19 @@ u2f_keys_has_user (const gchar *path, const gchar *user)
             continue;
 
         colon = strchr (line, ':');
-        if (colon == NULL || colon == line || colon[1] == '\0')
+        if (colon == NULL || colon == line)
+            continue;
+        if (colon[1] == '\0' || colon[1] == '\r' || colon[1] == ' ' || colon[1] == '\t')
             continue;
 
-        if ((gsize) (colon - line) == strlen (user) &&
-            strncmp (line, user, (gsize) (colon - line)) == 0)
-            return TRUE;
+        return TRUE;
     }
     return FALSE;
 }
 
-/* /var/lib/yubiOS/.pam-u2f-enrolled: one username per line (non-secret) */
+/* /var/lib/yubiOS/.pam-u2f-enrolled: any non-comment non-empty username line */
 static gboolean
-u2f_marker_has_user (const gchar *path, const gchar *user)
+u2f_marker_has_entry (const gchar *path)
 {
     g_autofree gchar *contents = NULL;
     g_auto(GStrv) lines = NULL;
@@ -220,8 +221,7 @@ u2f_marker_has_user (const gchar *path, const gchar *user)
 
         if (*name == '\0' || *name == '#')
             continue;
-        if (g_strcmp0 (name, user) == 0)
-            return TRUE;
+        return TRUE;
     }
     return FALSE;
 }
@@ -309,13 +309,12 @@ probe_runtime_trust_fallback (CcSystemTrustPanel *self)
     }
 
     /* ── Owner key (paths and rule 1:1 with system-trust-status.sh) ── */
-    const gchar *user = g_get_user_name ();
     gboolean enrolled = g_file_test ("/var/lib/yubiOS/.enrolled", G_FILE_TEST_EXISTS);
     gboolean has_piv = file_has_content ("/var/lib/yubiOS/secureboot/db.crt") ||
                        file_has_content ("/var/lib/yubiOS/secureboot/yubiOS-db.cer") ||
                        file_has_content ("/var/lib/yubiOS/sb/db.crt");
-    gboolean has_u2f = u2f_keys_has_user ("/etc/yubico/u2f_keys", user) ||
-                       u2f_marker_has_user ("/var/lib/yubiOS/.pam-u2f-enrolled", user);
+    gboolean has_u2f = u2f_keys_has_entry ("/etc/yubico/u2f_keys") ||
+                       u2f_marker_has_entry ("/var/lib/yubiOS/.pam-u2f-enrolled");
     gboolean has_luks = g_file_test ("/var/lib/yubiOS/.luks-enrolled", G_FILE_TEST_EXISTS);
     gboolean has_homed = g_file_test ("/var/lib/yubiOS/.homed-enrolled", G_FILE_TEST_EXISTS);
     g_autoptr(GPtrArray) parts = g_ptr_array_new ();
